@@ -2,6 +2,20 @@
  "v": 1,
  "items": {},
  "blacklist": {},
- "subs": {},
+ "subs": {
+  "vuugiilb": {
+   "sub": {
+    "endpoint": "https://web.push.apple.com/QLt7wLmiKS0hsjp2rOpNbTMfugy2OAlqvuS1NwojxPfibUZqVJv80I0Qn1RHIeRPrTX8tD0S4VggIOUsDxediSAziSCN-oa-iSbdxyV2-VRng66Gh7CSW13Tpb4LvkXBSIw-vAEKswd9PVHYAkg0MvErbVrcmG9YbOPIbYulgV0",
+    "expirationTime": null,
+    "keys": {
+     "p256dh": "BPUiGIys1S0hpoM5dAwvofc3SWNyckpYvzbxafEFvW2Od_Ig11x4cxhT0_gVd6-hifwTfkhfi1AMFi_LkqDLgjY",
+     "auth": "lfIojQBaT_cEITFOfVle7Q"
+    }
+   },
+   "on": true,
+   "name": "iPhone",
+   "t": 1796513251726
+  }
+ },
  "subs_de": {}
 }
