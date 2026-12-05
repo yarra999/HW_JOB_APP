@@ -180,11 +180,13 @@
 <div class="overlay" id="overlay"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
 
 <script>
-  const VERSION = "hw-v1 · hardware edition (>= 40% match, 🎯 score on every card) · 2026-12-04";
+  const VERSION = "hw-v2 · BACKLOG tab (jobs open before alerts started) · hardware edition (>= 40% match, 🎯 score on every card) · 2026-12-04";
   // Your GitHub user is read from the address (you.github.io/HW_JOB_APP), so nothing here needs editing.
   const GH_USER = location.hostname.endsWith(".github.io") ? location.hostname.split(".")[0] : "YOUR_GITHUB_USER";
   const LISTENER = GH_USER + "/HW-JOB-LISTENER";
   const ALERTS_URL = "https://raw.githubusercontent.com/" + LISTENER + "/state/alerts.csv";
+  // every relevant job that was ALREADY OPEN when the listener started (no phone alert, but kept here until you mark it)
+  const BACKLOG_URL = "https://raw.githubusercontent.com/" + LISTENER + "/state/backlog.csv";
   const TARGETS_URL = "https://raw.githubusercontent.com/" + LISTENER + "/main/targets.json";
   const H1B_URL = "h1b.json";                                  // official USCIS numbers, built by tools/build_h1b.py
   const WATCHMAN_URL = "https://raw.githubusercontent.com/" + LISTENER + "/watchman/watchman.json";
@@ -207,7 +209,8 @@
       title: "HW Jobs ⚡", name: "Hardware dashboard", scope: (tab) => tab === "ALL" ? "All hardware jobs" : "Jobs found since Dec 4",
       tabs: [
         { name: "CORE 80%+", match: (j) => !isDE(j) && recent(j) && matchPct(j) >= 80 },
-        { name: "TARGETS", match: (j) => !isDE(j) && recent(j) && j.rank != null },
+        { name: "TARGETS", match: (j) => !isDE(j) && (recent(j) || j.backlog) && j.rank != null },
+        { name: "BACKLOG", match: (j) => j.backlog },
         { name: "Jobright", match: (j) => recent(j) && j.type === "jobright" },
         { name: "Workday", match: (j) => recent(j) && j.type === "workday" },
         { name: "Greenhouse", match: (j) => recent(j) && j.type === "greenhouse" },
@@ -230,7 +233,7 @@
     },
   };
   // Where each dashboard reads its jobs. The two are completely separate (different repos).
-  ACCOUNTS.us.data = { alerts: ALERTS_URL, targets: TARGETS_URL, cache: "cache" };
+  ACCOUNTS.us.data = { alerts: ALERTS_URL, backlog: BACKLOG_URL, targets: TARGETS_URL, cache: "cache" };
   ACCOUNTS.de.data = { alerts: DE_BASE + "state/alerts.csv", targets: DE_BASE + "main/targets.json", cache: "cache_de" };
   const SOURCE_NAMES = {
     workday: "Workday", greenhouse: "Greenhouse", jobright: "Jobright list", simplify: "Simplify list",
@@ -381,7 +384,7 @@
   function cleanTags(s) {
     const parts = [];
     for (const p of (s || "").split(", ")) {
-      const starts = /^(⚠|🔍|🎓|🎯|🕓|✓|MISSED|desc not checked|via L3|\d+ (tech|hardware) words)/.test(p);
+      const starts = /^(⚠|🔍|🎓|🎯|🕓|📦|✓|MISSED|desc not checked|via L3|\d+ (tech|hardware) words)/.test(p);
       if (!starts && parts.length) parts[parts.length - 1] += ", " + p; else if (p) parts.push(p);
     }
     const out = [];
@@ -439,12 +442,13 @@
     return utc;
   }
 
-  function buildJobs(csvText, targets, acc = account) {
+  function buildJobs(csvText, targets, acc = account, backlogText = "") {
     const byName = new Map();
     for (const t of targets) for (const n of [t.name, ...(t.aliases || [])]) byName.set(normCompany(n), t);
     const seen = new Set(), list = [];
     let blockedN = 0, rowsN = 0;
-    for (const r of parseCSV(csvText)) {
+    const rows = parseCSV(csvText).concat(backlogText ? parseCSV(backlogText).map((r) => ({ ...r, _backlog: true })) : []);
+    for (const r of rows) {
       rowsN++;
       const id = r.url || r.company + "|" + r.title;
       if (seen.has(id)) continue;
@@ -456,8 +460,9 @@
         flag: t && t.flag ? t.flag : "", title: r.title, role: r.role || "", location: r.location,
         rawCompany: r.company, aliases: t ? (t.aliases || []) : [],
         type, listener: SOURCE_NAMES[type] || type, url: r.url, line: r.evidence || "",
-        tags: cleanTags(r.tags), found: r.found_at, time: foundMs(r.found_at, acc),
+        tags: cleanTags(r.tags), found: r.found_at, time: foundMs(r.found_at, acc), backlog: !!r._backlog,
       };
+      if (job.backlog) job.tags = ["📦 open before alerts started"].concat(job.tags.filter((x) => x !== "desc not checked"));
       // company note (shown once from targets.json as job.flag) is not a job tag: no double chip, never hides
       job.tags = job.tags.filter((tag) => !isCompanyNote(tag, job.flag));
       job.posted = parsePosted(r.posted, job.time);
@@ -475,12 +480,14 @@
   async function refresh() {
     const acc = account, cfg = ACCOUNTS[acc].data;
     try {
-      const [csvRes, tRes] = await Promise.all([fetch(cfg.alerts, { cache: "no-store" }), fetch(cfg.targets, { cache: "no-store" })]);
+      const [csvRes, tRes, bRes] = await Promise.all([fetch(cfg.alerts, { cache: "no-store" }), fetch(cfg.targets, { cache: "no-store" }),
+        cfg.backlog ? fetch(cfg.backlog, { cache: "no-store" }).catch(() => null) : null]);
       if (!csvRes.ok || !tRes.ok) throw new Error("HTTP " + csvRes.status + "/" + tRes.status);
       const csvText = await csvRes.text();
+      const backlogText = bRes && bRes.ok ? await bRes.text() : "";
       const targets = (await tRes.json()).companies || [];
-      const built = buildJobs(csvText, targets, acc), at = new Date();
-      try { localStorage.setItem(cfg.cache, JSON.stringify({ csvText, targets, at: at.getTime() })); } catch (e) {}
+      const built = buildJobs(csvText, targets, acc, backlogText), at = new Date();
+      try { localStorage.setItem(cfg.cache, JSON.stringify({ csvText, backlogText, targets, at: at.getTime() })); } catch (e) {}
       if (acc !== account) return;                 // switched dashboards while loading: this answer is for the other one
       jobs = built; updatedAt = at;
       if (acc === "us" && built.length && Date.now() - built[0].time > 6 * 3600000)
@@ -489,7 +496,7 @@
       hlogAdd("fetch", acc + ": could not load jobs (" + e.message + ")");
       if (acc !== account) return;
       const c = load(cfg.cache, null);
-      if (c && !jobs.length) { jobs = buildJobs(c.csvText, c.targets, acc); updatedAt = new Date(c.at); }
+      if (c && !jobs.length) { jobs = buildJobs(c.csvText, c.targets, acc, c.backlogText || ""); updatedAt = new Date(c.at); }
       if (!jobs.length) {
         if (acc === "de") { updatedAt = null; render(); return; }   // German listener not online yet: show the empty tabs
         $("list").innerHTML = '<div class="empty"><b>Could not load jobs</b>Check your internet and reopen the app.</div>';
@@ -942,7 +949,7 @@
   }
 
   // ---------- notifications (Web Push) ----------
-  const VAPID_PUBLIC = "BH0wJjtZDcFK4NrXX8mLac7X0AU-C9bEY1JYxyZ--gjaMjoR5geoQZUhP4HwjzhnY8s6llcgFZO5KN7AC08_do4";   // filled in by setup.sh (the matching private key is a GitHub secret)
+  const VAPID_PUBLIC = "__VAPID_PUBLIC__";   // filled in by setup.sh (the matching private key is a GitHub secret)
   const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   const keyBytes = (b) => Uint8Array.from(atob((b + "===".slice((b.length + 3) % 4)).replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
 
