@@ -1,6 +1,13 @@
 {
  "v": 1,
- "items": {},
+ "items": {
+  "https://jobright.ai/jobs/info/6ada8d65e4b94611ab85dcfe": {
+   "s": "done",
+   "star": null,
+   "t": 1796514008642,
+   "at": 1796514008641
+  }
+ },
  "blacklist": {},
  "subs": {
   "vuugiilb": {
