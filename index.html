@@ -1,0 +1,1100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HW Job Listener</title>
+<meta name="theme-color" content="#1d4ed8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root {
+    --bg: #f3f5f9; --card: #ffffff; --text: #0f172a; --muted: #64748b; --line: #e2e8f0;
+    --accent: #1d4ed8; --accent-soft: #dbeafe; --fire: #ea580c; --fire-soft: #ffedd5;
+    --ok: #15803d; --ok-soft: #dcfce7; --warn: #b45309; --warn-soft: #fef3c7;
+    --chip: #f1f5f9; --shadow: 0 1px 2px rgba(15, 23, 42, .06), 0 1px 8px rgba(15, 23, 42, .04);
+    --apply: #1d4ed8; --gold: #eab308; --gold-soft: #fef9c3; --gold-glow: rgba(234, 179, 8, .18);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0b1220; --card: #121b2f; --text: #e2e8f0; --muted: #94a3b8; --line: #1f2a40;
+      --accent: #60a5fa; --accent-soft: #1e3a8a; --fire: #fb923c; --fire-soft: #431407;
+      --ok: #4ade80; --ok-soft: #14532d; --warn: #fbbf24; --warn-soft: #451a03;
+      --chip: #1a2540; --shadow: none; --apply: #2563eb;
+      --gold: #facc15; --gold-soft: #3a2f05; --gold-glow: rgba(250, 204, 21, .16);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0b1220; --card: #121b2f; --text: #e2e8f0; --muted: #94a3b8; --line: #1f2a40;
+    --accent: #60a5fa; --accent-soft: #1e3a8a; --fire: #fb923c; --fire-soft: #431407;
+    --ok: #4ade80; --ok-soft: #14532d; --warn: #fbbf24; --warn-soft: #451a03;
+    --chip: #1a2540; --shadow: none; --apply: #2563eb;
+    --gold: #facc15; --gold-soft: #3a2f05; --gold-glow: rgba(250, 204, 21, .16);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+  header {
+    position: sticky; top: 0; z-index: 2; background: var(--bg);
+    padding: calc(env(safe-area-inset-top) + 10px) 16px 0; border-bottom: 1px solid var(--line);
+  }
+  .head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 6px; margin-bottom: 8px; }
+  h1 { margin: 0; font-size: 19px; white-space: nowrap; }
+  #swBtn { padding: 3px 9px; }
+  .sub { color: var(--muted); font-size: 11px; line-height: 1.15; text-align: left; width: min-content; }
+  .headbtns { margin-left: auto; }
+  .tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    flex: none; display: inline-flex; align-items: center; gap: 5px;
+    border: 0; border-radius: 999px; padding: 4px 8px 4px 11px; cursor: pointer;
+    background: var(--card); color: var(--text); font: inherit; font-size: 13px; font-weight: 600;
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .tab[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); box-shadow: none; }
+  .count {
+    min-width: 18px; padding: 0 5px; border-radius: 999px; font-size: 11px; line-height: 18px;
+    text-align: center; background: var(--chip); color: var(--muted);
+  }
+  .tab[aria-selected="true"] .count { background: var(--accent); color: var(--card); }
+  main { padding: 12px 16px 16px; max-width: 720px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .note { color: var(--muted); font-size: 12px; text-align: center; }
+  .job {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px;
+    box-shadow: var(--shadow); transition: opacity .25s, transform .25s;
+  }
+  .job.h1b { border-left: 4px solid var(--fire); }
+  .job.top25 {
+    border: 1.5px solid var(--gold); border-left: 5px solid var(--gold);
+    background: linear-gradient(135deg, var(--gold-soft), var(--card) 60%);
+    box-shadow: 0 0 0 3px var(--gold-glow), var(--shadow);
+  }
+  .job.top25 .rank { color: #1c1400; background: var(--gold); }
+  .job.gone { opacity: 0; transform: translateX(40px); }
+  .row1 { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .company { font-weight: 800; font-size: 17px; letter-spacing: .2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rank { flex: none; font-size: 12px; font-weight: 700; color: var(--fire); background: var(--fire-soft); border-radius: 6px; padding: 0 6px; }
+  .role { flex: none; font-size: 11px; font-weight: 600; padding: 0 7px; border-radius: 999px; background: var(--chip); color: var(--muted); }
+  .ago { margin-left: auto; flex: none; white-space: nowrap; font-size: 12px; color: var(--muted); }
+  .title { font-size: 14px; margin: 2px 0 1px; }
+  .meta { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .quote { margin-top: 3px; font-size: 12px; font-style: italic; color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
+  .chip { font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--chip); color: var(--muted); }
+  .chip.warn { background: var(--warn-soft); color: var(--warn); }
+  .actions { display: flex; gap: 6px; margin-top: 7px; }
+  .btn {
+    border: 0; border-radius: 9px; padding: 5px 11px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+    background: var(--chip); color: var(--text); text-decoration: none; display: inline-flex; align-items: center; gap: 4px;
+  }
+  .btn.apply { background: var(--apply); color: #fff; flex: 1; justify-content: center; }
+  .btn.star[aria-pressed="true"] { background: var(--warn-soft); color: var(--warn); }
+  .btn.done { background: var(--ok-soft); color: var(--ok); }
+  .more { justify-self: center; }
+  .empty {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 32px 16px; text-align: center; color: var(--muted);
+  }
+  .empty b { display: block; color: var(--text); font-size: 17px; margin-bottom: 4px; }
+  .toast {
+    position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 16px); transform: translate(-50%, 120px);
+    background: #0f172a; color: #f8fafc; border-radius: 12px; padding: 10px 14px; display: flex; gap: 14px;
+    align-items: center; transition: transform .25s; max-width: calc(100% - 32px); z-index: 3;
+  }
+  .toast.show { transform: translate(-50%, 0); }
+  .toast button { background: none; border: 0; color: #93c5fd; font: inherit; font-weight: 700; cursor: pointer; }
+  footer { text-align: center; color: var(--muted); font-size: 12px; padding: 4px 16px 80px; }
+  .job { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .job.pressing { transform: scale(.98); }
+  .headbtns { display: flex; align-items: center; gap: 5px; }
+  .iconbtn { border: 0; background: var(--card); color: var(--text); border-radius: 999px; padding: 3px 8px;
+    font: inherit; font-size: 12px; font-weight: 600; box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; }
+  .overlay { position: fixed; inset: 0; background: rgba(2, 6, 23, .55); z-index: 5; display: none; align-items: flex-end; justify-content: center; }
+  .overlay.show { display: flex; }
+  .sheet { background: var(--card); color: var(--text); width: 100%; max-width: 520px; border-radius: 18px 18px 0 0;
+    padding: 18px 16px calc(env(safe-area-inset-bottom) + 16px); max-height: 80vh; overflow: auto; }
+  .sheet h2 { margin: 0 0 6px; font-size: 18px; }
+  .sheet p { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
+  .sheet .stack { display: grid; gap: 8px; }
+  .sheet .row { display: flex; gap: 8px; }
+  .sheet .row .btn { flex: 1; justify-content: center; padding: 10px; }
+  .sheet .stack .btn { justify-content: center; padding: 11px; }
+  .btn.danger { background: #dc2626; color: #fff; }
+  .btn.danger:disabled { opacity: .45; }
+  .trkq { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card);
+    color: var(--text); font: inherit; font-size: 15px; }
+  .trkq:focus { outline: 2px solid var(--accent); }
+  .searchwrap { max-width: 720px; margin: 0 auto; padding: 12px 16px 0; }
+  .searchwrap[hidden], .syncbar[hidden] { display: none; }
+  .syncbar { max-width: 688px; width: calc(100% - 32px); margin: 10px auto 0; padding: 9px 12px; border-radius: 10px;
+    background: var(--warn-soft); color: var(--warn); font-size: 13px; line-height: 1.35; cursor: pointer; }
+  .applied { margin-left: auto; flex: none; white-space: nowrap; font-size: 12px; color: var(--ok); font-weight: 600; }
+  .usc { margin-top: 5px; font-size: 12px; color: var(--muted); }
+  .usc .uh { font-weight: 700; color: var(--text); }
+  .usc .grid { display: grid; grid-template-columns: 54px repeat(4, minmax(0, 1fr)); gap: 1px 6px; margin-top: 2px;
+    font-variant-numeric: tabular-nums; }
+  .usc .grid span { white-space: nowrap; }
+  .usc .grid .fy { font-size: 11px; color: var(--muted); }
+  .usc .grid .num { font-weight: 700; color: var(--text); }
+  .usc .grid .new { color: var(--ok); font-weight: 600; }
+  .usc .grid .lab { color: var(--muted); }
+  .usc.none { font-style: italic; }
+  .sortbtn { border: 0; background: var(--chip); color: var(--accent); font: inherit; font-size: 12px; font-weight: 700;
+    border-radius: 999px; padding: 2px 10px; cursor: pointer; margin-left: 6px; }
+  .hl { width: 100%; border-collapse: collapse; font-size: 13px; margin: 4px 0 10px; }
+  .hl th, .hl td { text-align: left; padding: 4px 6px 4px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .hl th { color: var(--muted); font-weight: 600; font-size: 11px; }
+  .hl td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .pill { display: inline-block; font-size: 11px; font-weight: 700; padding: 0 8px; border-radius: 999px; }
+  .pill.ok { background: var(--ok-soft); color: var(--ok); }
+  .pill.bad { background: var(--warn-soft); color: var(--warn); }
+  .hlog { font-size: 12px; color: var(--muted); margin: 0 0 4px; }
+  .blrow { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .chip.match { background: var(--ok-soft); color: var(--ok); font-weight: 600; }
+</style>
+</head>
+<body>
+<header>
+  <div class="head">
+    <h1 id="title">Jobs</h1>
+    <button class="iconbtn" id="swBtn" style="display:none">Switch Account</button>
+    <span class="sub" id="sub">loading…</span>
+    <div class="headbtns">
+      <button class="iconbtn" id="hlBtn" aria-label="Health check">🩺</button>
+      <button class="iconbtn" id="blBtn" aria-label="Blacklisted companies">🚫 0</button>
+      <button class="iconbtn" id="syncBtn" aria-label="Sync status">☁️</button>
+      <button class="iconbtn" id="setBtn" aria-label="Settings">⚙️</button>
+    </div>
+  </div>
+  <nav class="tabs" role="tablist" id="tabs"></nav>
+</header>
+<div class="syncbar" id="syncbar" hidden></div>
+<div class="searchwrap" id="searchwrap" hidden><input id="allq" class="trkq" type="search" placeholder="Search all jobs (company, title, city, source…)" autocomplete="off"></div>
+<main id="list"></main>
+<footer>Version <span id="ver"></span></footer>
+<div class="toast" id="toast"><span id="toastText"></span><button id="undo">UNDO</button></div>
+<div class="overlay" id="overlay"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+
+<script>
+  const VERSION = "hw-v1 · hardware edition (>= 40% match, 🎯 score on every card) · 2026-12-04";
+  // Your GitHub user is read from the address (you.github.io/HW_JOB_APP), so nothing here needs editing.
+  const GH_USER = location.hostname.endsWith(".github.io") ? location.hostname.split(".")[0] : "YOUR_GITHUB_USER";
+  const LISTENER = GH_USER + "/HW-JOB-LISTENER";
+  const ALERTS_URL = "https://raw.githubusercontent.com/" + LISTENER + "/state/alerts.csv";
+  const TARGETS_URL = "https://raw.githubusercontent.com/" + LISTENER + "/main/targets.json";
+  const H1B_URL = "h1b.json";                                  // official USCIS numbers, built by tools/build_h1b.py
+  const WATCHMAN_URL = "https://raw.githubusercontent.com/" + LISTENER + "/watchman/watchman.json";
+  const MIN_H1B = 3;                  // hide a company if USCIS shows fewer than this many approvals in EVERY year (FY23-26).
+                                      // Kept low on purpose: small chip startups (Etched, MatX, d-Matrix) sponsor only a few.
+  const START = "2026-12-04";          // tabs show jobs found on/after this date (UTC); ALL shows everything
+  const PAGE = 100;                    // cards drawn at a time ("Show more" adds more)
+  const REFRESH_MS = 3 * 60 * 1000;    // re-read the job list every 3 minutes while the app is open
+
+  const recent = (j) => j.found >= START;
+  const matchPct = (j) => { const t = (j.tags || []).find((x) => /^🎯 \d+%/.test(x)); return t ? parseInt(t.slice(3), 10) : 0; };
+  // Two dashboards ("accounts") in one app. Same data store, different tabs. Which one is open is remembered
+  // per device only (a friend's phone keeps its own choice).
+  const DE_TYPES = ["stepstone", "xing", "indeed", "glassdoor", "linkedin"];   // sources of the Germany dashboard
+  const isDE = (j) => DE_TYPES.includes(j.type);
+  const DE_EMPTY = "This site blocks scripts, so its jobs will come later (from its own email alerts).";
+  const DE_BASE = "https://raw.githubusercontent.com/" + GH_USER + "/HW-JOB-LISTENER-DE/";   // unused (switch button hidden)
+  const ACCOUNTS = {
+    us: {
+      title: "HW Jobs ⚡", name: "Hardware dashboard", scope: (tab) => tab === "ALL" ? "All hardware jobs" : "Jobs found since Dec 4",
+      tabs: [
+        { name: "CORE 80%+", match: (j) => !isDE(j) && recent(j) && matchPct(j) >= 80 },
+        { name: "TARGETS", match: (j) => !isDE(j) && recent(j) && j.rank != null },
+        { name: "Jobright", match: (j) => recent(j) && j.type === "jobright" },
+        { name: "Workday", match: (j) => recent(j) && j.type === "workday" },
+        { name: "Greenhouse", match: (j) => recent(j) && j.type === "greenhouse" },
+        { name: "Simplify", match: (j) => recent(j) && (j.type === "simplify" || j.type === "vansh") },
+        { name: "TRACKER", tracker: true, match: (j) => itemOf(j.id).s === "done" },   // every job marked ✓ Applied, with a search bar
+        { name: "ALL", search: true, match: (j) => !isDE(j) },
+      ],
+    },
+    de: {
+      title: "Jobs 🇩🇪", name: "Germany dashboard", scope: () => "Germany · materials science student jobs",
+      tabs: [
+        { name: "Companies", match: (j) => !isDE(j) },       // jobs read from company career feeds (Bosch, Airbus, ...)
+        { name: "Stepstone", match: (j) => j.type === "stepstone", empty: DE_EMPTY },
+        { name: "Xing", match: (j) => j.type === "xing", empty: DE_EMPTY },
+        { name: "Indeed", match: (j) => j.type === "indeed", empty: DE_EMPTY },
+        { name: "Glassdoor", match: (j) => j.type === "glassdoor", empty: DE_EMPTY },
+        { name: "LinkedIn", match: (j) => j.type === "linkedin", empty: DE_EMPTY },
+        { name: "ALL", search: true, match: () => true },
+      ],
+    },
+  };
+  // Where each dashboard reads its jobs. The two are completely separate (different repos).
+  ACCOUNTS.us.data = { alerts: ALERTS_URL, targets: TARGETS_URL, cache: "cache" };
+  ACCOUNTS.de.data = { alerts: DE_BASE + "state/alerts.csv", targets: DE_BASE + "main/targets.json", cache: "cache_de" };
+  const SOURCE_NAMES = {
+    workday: "Workday", greenhouse: "Greenhouse", jobright: "Jobright list", simplify: "Simplify list",
+    vansh: "vanshb03 list", amazon: "Amazon careers", microsoft: "Microsoft careers", google: "Google careers",
+    orc: "Oracle Cloud", phenom: "Phenom", eightfold: "Eightfold", smartrecruiters: "SmartRecruiters",
+    ashby: "Ashby", lever: "Lever", hiringcafe: "hiring.cafe", softgarden: "softgarden", rss: "Max Planck feed",
+  };
+  // Jobs alerted before the listener's 2026-11-11 rule change can still say "no sponsorship" or
+  // "citizens only"; hide those too (same idea as the listener's rules.py).
+  const NO_SPONSOR = new RegExp([
+    "not\\s+(be\\s+)?eligible\\s+for\\s+(\\w+\\s+){0,3}sponsor",
+    "(not|unable to|cannot|can'?t|won'?t|will not|do not|does not|don'?t|doesn'?t|is not|are not|not able to)\\s+(\\w+\\s+){0,2}(offer|provide|support|sponsor|consider|accept)\\w*\\b[^.]{0,60}\\b(sponsor\\w*|visas?)\\b",
+    "sponsor\\w*\\s+(is|are|will be)\\s+not\\s+(available|offered|provided|possible)",
+    "\\bno\\s+(visa\\s+|immigration\\s+|employment\\s+)?sponsorship\\b(?!\\s+(is\\s+)?(required|needed))",
+    "does not offer sponsorship",
+    "(?<!with or )\\bwithout\\s+(the\\s+)?(need\\s+(for|of)\\s+|requiring\\s+|needing\\s+|requirement\\s+(for|of)\\s+)?(any\\s+|current\\s+or\\s+future\\s+|future\\s+)?(visa\\s+|employment\\s+|employer\\s+|company\\s+|immigration\\s+|work\\s+)?sponsorship",
+    "\\b(not|never)\\s+(require|need)\\w*\\s+(\\w+\\s+){0,3}sponsorship",
+    "citizenship or permanent work authori[sz]ation is required",
+  ].join("|"), "i");
+  const TRACK_RECORD = /track record of offering h-?1-?b/i;
+  // Only the JOB's own words hide it. The listener also copies the COMPANY's research note from targets.json
+  // ("⚠ says no sponsorship" for Intel, Walmart, Qualcomm, AMD, Fidelity) into every job's tags; before v19 that
+  // note hid ALL jobs of those companies here, while Telegram still showed them. The note is now only a chip.
+  const blocked = (j) => NO_SPONSOR.test(j.line) || j.tags.some((t) => /no sponsorship/i.test(t));
+  const isCompanyNote = (tag, flag) => (flag && tag === "⚠ " + flag) || /^⚠ says /i.test(tag);
+
+  const COMPANY_STOP = new Set(["inc", "llc", "ltd", "corp", "corporation", "co", "company", "the", "plc", "lp",
+    "group", "holdings", "technologies", "technology", "usa", "us", "na", "incorporated"]);
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
+  const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const normCompany = (s) => (s || "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9 ]+/g, " ")
+    .split(/\s+/).filter((w) => w && !COMPANY_STOP.has(w)).join("");
+
+  let jobs = [];                       // jobs of the dashboard that is open
+  const jobsBy = {};                   // what the other dashboard had when we left it
+  // Synced state (same shape as sync/state.json on the "data" branch). Every entry has t = last change (ms);
+  // when two devices disagree, the newer t wins, entry by entry.
+  //   items:     job id -> { s: "done" | "skipped" | "", star: true | false | null (null = company autostar), t }
+  //   blacklist: company key -> { name, on, t }
+  //   subs:      device id -> { sub (push subscription), on, name, t }
+  let S = load("appstate", null);
+  if (!S || !S.items) {                       // first run of v9: move the old per-device data into S
+    const now = Date.now();
+    S = { v: 1, items: {}, blacklist: {}, subs: {}, subs_de: {} };
+    for (const [id, s] of Object.entries(load("status", {}))) S.items[id] = { s, star: null, t: now };
+    for (const [id, st] of Object.entries(load("stars", {}))) S.items[id] = { ...(S.items[id] || { s: "" }), star: st, t: now };
+    for (const b of load("blacklist", [])) S.blacklist[b.key] = { name: b.name, on: true, t: b.at || now };
+    save("appstate", S);
+  }
+  if (!S.subs_de) S.subs_de = {};             // v14: German notification list (the US listener never reads it)
+  const itemOf = (id) => S.items[id] || { s: "", star: null, t: 0 };
+  function setItem(id, patch) {
+    S.items[id] = { ...itemOf(id), ...patch, t: Date.now() };
+    changed();
+  }
+  // Each dashboard has its own blacklist: German entries are stored with the prefix "de:", so blacklisting a company
+  // on one dashboard never hides it (or stops its alerts) on the other.
+  const blKey = (company) => (account === "de" ? "de:" : "") + normCompany(company);
+  const blacklistOn = () => Object.entries(S.blacklist).filter(([k, b]) => b.on && k.startsWith("de:") === (account === "de"));
+  const subsKey = () => (account === "de" ? "subs_de" : "subs");     // which notification list this dashboard uses
+  let account = load("account", "us");                // which dashboard is open (this device only)
+  if (!ACCOUNTS[account]) account = "us";
+  let TABS = ACCOUNTS[account].tabs;
+  let current = load("tab_" + account, account === "us" ? load("tab", "CORE 80%+") : "");   // each dashboard remembers its own tab
+  if (!TABS.some((t) => t.name === current)) current = TABS[0].name;
+  let shown = PAGE, lastAction = null, toastTimer = null, updatedAt = null;
+
+  $("ver").textContent = VERSION;
+
+  // ---------- official USCIS H-1B numbers (h1b.json, built from the USCIS Employer Data Hub) ----------
+  let H1B = null;                                  // { meta: { years, suffix }, co: { "AMAZON": [[total, new] per fiscal year] } }
+  let SUFFIX = new Set();
+  // Company name -> match key. MUST stay the same as norm() in tools/build_h1b.py (it even reads its suffix list from h1b.json).
+  function normKey(name) {
+    const w = String(name || "").toUpperCase().replace(/&/g, " AND ").replace(/[’'`]/g, "").replace(/[^A-Z0-9]+/g, " ").trim().split(" ").filter(Boolean);
+    while (w.length && w[0] === "THE") w.shift();
+    while (w.length > 1 && SUFFIX.has(w[w.length - 1])) w.pop();
+    return w.join(" ");
+  }
+  // null = USCIS has no record under this name; undefined = numbers not loaded yet
+  function uscis(j) {
+    if (!H1B) return undefined;
+    if (j.usc !== undefined) return j.usc;
+    let v = null;
+    for (const n of [j.company, j.rawCompany, ...(j.aliases || [])]) {
+      const r = n && H1B.co[normKey(n)];
+      if (r) { v = r; break; }
+    }
+    return (j.usc = v);
+  }
+  const h1bScore = (j) => { const v = uscis(j); return v ? v.reduce((a, y) => a + y[0], 0) : -1; };   // 4-year total
+  const fmtN = (n) => Number(n).toLocaleString("en-US");
+  function uscHtml(j) {
+    if (account !== "us" || !H1B) return "";
+    const v = uscis(j), ys = H1B.meta.years;
+    const tip = "Official USCIS H-1B Employer Data Hub. FY = US government year (Oct to Sep). total = all approved H-1B petitions; new = brand-new H-1B workers (includes students changing from F-1).";
+    if (!v) return '<div class="usc none" title="' + esc(tip) + '">🏛 USCIS: no H-1B record under this company name</div>';
+    const idx = ys.map((_, i) => i).reverse();                                   // newest year first
+    return '<div class="usc" title="' + esc(tip) + '"><span class="uh">🏛 USCIS H-1B approvals</span><div class="grid"><span></span>' +
+      idx.map((i) => '<span class="fy">FY' + String(ys[i]).slice(2) + "</span>").join("") +
+      '<span class="lab">total</span>' + idx.map((i) => '<span class="num">' + fmtN(v[i][0]) + "</span>").join("") +
+      '<span class="lab">new</span>' + idx.map((i) => '<span class="new">' + fmtN(v[i][1]) + "</span>").join("") + "</div></div>";
+  }
+  async function loadH1B() {
+    try {
+      const r = await fetch(H1B_URL, { cache: "no-cache" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const d = await r.json();
+      SUFFIX = new Set(d.meta.suffix || []);
+      for (const j of jobs) j.usc = undefined;
+      H1B = d;
+      render();
+    } catch (e) { hlogAdd("h1b", "could not load h1b.json: " + e.message); }
+  }
+
+  // ---------- local health log (this device only; the 🩺 button shows it) ----------
+  function hlogAdd(kind, msg) {
+    const L = load("healthlog", []), last = L[L.length - 1];
+    if (last && last.k === kind && last.m === msg && Date.now() - last.t < 30 * 60000) return;   // no spam
+    L.push({ t: Date.now(), k: kind, m: msg });
+    save("healthlog", L.slice(-100));
+  }
+  const lastStats = { us: { blocked: 0, rows: 0 }, de: { blocked: 0, rows: 0 } };
+
+  // ---------- data ----------
+  function parseCSV(text) {
+    const rows = [];
+    let row = [], field = "", q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) {
+        if (c === '"' && text[i + 1] === '"') { field += '"'; i++; }
+        else if (c === '"') q = false;
+        else field += c;
+      } else if (c === '"') q = true;
+      else if (c === ",") { row.push(field); field = ""; }
+      else if (c === "\n") { row.push(field); rows.push(row); row = []; field = ""; }
+      else if (c !== "\r") field += c;
+    }
+    if (field || row.length) { row.push(field); rows.push(row); }
+    const head = rows.shift() || [];
+    return rows.filter((r) => r.length > 1).map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ""])));
+  }
+
+  function cleanTags(s) {
+    const parts = [];
+    for (const p of (s || "").split(", ")) {
+      const starts = /^(⚠|🔍|🎓|🎯|🕓|✓|MISSED|desc not checked|via L3|\d+ (tech|hardware) words)/.test(p);
+      if (!starts && parts.length) parts[parts.length - 1] += ", " + p; else if (p) parts.push(p);
+    }
+    const out = [];
+    for (const t of parts) {
+      if (t === "desc not checked" || t === "via L3") continue;
+      if (/^\d+ tech words/.test(t) && out.length && out[out.length - 1].startsWith("🔍")) { out[out.length - 1] += ", " + t; continue; }
+      out.push(t);
+    }
+    return out;
+  }
+
+  // The job site's own posting time, in whatever format that site gives it.
+  // -> { t: ms, day: true when only the date is known, plus: "30+ days" } or null when unknown.
+  function parsePosted(raw, found) {
+    const s = (raw || "").trim().replace(/\s+/g, " ");
+    if (!s) return null;
+    if (/^\d{10}$/.test(s)) return { t: +s * 1000, day: false };                    // unix seconds
+    if (/^\d{13}$/.test(s)) return { t: +s, day: false };                           // unix milliseconds
+    let m = s.match(/^posted (today|yesterday|(\d+)(\+?) days? ago)/i);              // Workday
+    if (m) {
+      const d = /today/i.test(m[1]) ? 0 : /yesterday/i.test(m[1]) ? 1 : +m[2];
+      return { t: found - d * 86400000, day: true, plus: m[3] === "+" };
+    }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return { t: Date.parse(s + "T12:00:00"), day: true };
+    if (/^\d{4}-\d{2}-\d{2}T/.test(s)) {
+      const t = Date.parse(s.replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
+      return isNaN(t) ? null : { t, day: false };
+    }
+    m = s.match(/^([A-Za-z]{3,9})\.? (\d{1,2})(?:,? (\d{4}))?$/);                  // "Nov 11", "November 2, 2026"
+    if (m) {
+      const y = m[3] ? +m[3] : new Date(found).getFullYear();
+      let t = Date.parse(m[1] + " " + m[2] + ", " + y + " 12:00");
+      if (!m[3] && t > found + 2 * 86400000) t = Date.parse(m[1] + " " + m[2] + ", " + (y - 1) + " 12:00");
+      return isNaN(t) ? null : { t, day: true };
+    }
+    return null;
+  }
+
+  // The US listener writes "found_at" in US Central time (CST/CDT); the German listener writes UTC.
+  // (Before v15 the app read both as UTC, so US "found 5m ago" labels were 6 hours too old.)
+  const CHI = new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", hourCycle: "h23", year: "numeric", month: "2-digit",
+    day: "2-digit", hour: "2-digit", minute: "2-digit" });
+  function foundMs(s, acc) {
+    const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+    if (!m) return NaN;
+    const wall = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+    if (acc === "de") return wall;
+    const off = (ms) => {                                   // Chicago wall clock minus UTC at that moment
+      const p = {};
+      for (const x of CHI.formatToParts(new Date(ms))) p[x.type] = x.value;
+      return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) - ms;
+    };
+    let utc = wall - off(wall);
+    utc = wall - off(utc);                                  // second pass handles the daylight-saving edge
+    return utc;
+  }
+
+  function buildJobs(csvText, targets, acc = account) {
+    const byName = new Map();
+    for (const t of targets) for (const n of [t.name, ...(t.aliases || [])]) byName.set(normCompany(n), t);
+    const seen = new Set(), list = [];
+    let blockedN = 0, rowsN = 0;
+    for (const r of parseCSV(csvText)) {
+      rowsN++;
+      const id = r.url || r.company + "|" + r.title;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const t = byName.get(normCompany(r.company));
+      const type = (r.source || "").split(":")[0];
+      const job = {
+        id, company: t ? t.name : r.company, rank: t ? t.rank : null, autostar: !!(t && t.autostar),
+        flag: t && t.flag ? t.flag : "", title: r.title, role: r.role || "", location: r.location,
+        rawCompany: r.company, aliases: t ? (t.aliases || []) : [],
+        type, listener: SOURCE_NAMES[type] || type, url: r.url, line: r.evidence || "",
+        tags: cleanTags(r.tags), found: r.found_at, time: foundMs(r.found_at, acc),
+      };
+      // company note (shown once from targets.json as job.flag) is not a job tag: no double chip, never hides
+      job.tags = job.tags.filter((tag) => !isCompanyNote(tag, job.flag));
+      job.posted = parsePosted(r.posted, job.time);
+      job.blocked = blocked(job);
+      if (job.blocked) blockedN++;
+      // Jobright's own "track record of offering H1B" line is replaced by the official USCIS numbers (v15)
+      if (TRACK_RECORD.test(job.line)) job.line = "";
+      list.push(job);
+    }
+    lastStats[acc] = { blocked: blockedN, rows: rowsN };
+    return list.sort((a, b) => b.time - a.time);
+  }
+
+  // Reads the jobs of the dashboard that is open (US or Germany: two separate listeners, two separate files).
+  async function refresh() {
+    const acc = account, cfg = ACCOUNTS[acc].data;
+    try {
+      const [csvRes, tRes] = await Promise.all([fetch(cfg.alerts, { cache: "no-store" }), fetch(cfg.targets, { cache: "no-store" })]);
+      if (!csvRes.ok || !tRes.ok) throw new Error("HTTP " + csvRes.status + "/" + tRes.status);
+      const csvText = await csvRes.text();
+      const targets = (await tRes.json()).companies || [];
+      const built = buildJobs(csvText, targets, acc), at = new Date();
+      try { localStorage.setItem(cfg.cache, JSON.stringify({ csvText, targets, at: at.getTime() })); } catch (e) {}
+      if (acc !== account) return;                 // switched dashboards while loading: this answer is for the other one
+      jobs = built; updatedAt = at;
+      if (acc === "us" && built.length && Date.now() - built[0].time > 6 * 3600000)
+        hlogAdd("stale", "newest job in alerts.csv was found " + ago(built[0].time) + " ago");
+    } catch (e) {
+      hlogAdd("fetch", acc + ": could not load jobs (" + e.message + ")");
+      if (acc !== account) return;
+      const c = load(cfg.cache, null);
+      if (c && !jobs.length) { jobs = buildJobs(c.csvText, c.targets, acc); updatedAt = new Date(c.at); }
+      if (!jobs.length) {
+        if (acc === "de") { updatedAt = null; render(); return; }   // German listener not online yet: show the empty tabs
+        $("list").innerHTML = '<div class="empty"><b>Could not load jobs</b>Check your internet and reopen the app.</div>';
+        $("sub").textContent = "offline";
+        return;
+      }
+    }
+    render();
+  }
+
+  // ---------- screen ----------
+  const isBlacklisted = (j) => { const b = S.blacklist[blKey(j.company)]; return !!(b && b.on); };
+  // Small sponsors: USCIS has a record for the company but its best year is under MIN_H1B. No USCIS record = keep the job
+  // (we cannot tell). Never applies to the Germany dashboard, and the TRACKER always shows applied jobs.
+  const lowH1B = (j) => { const v = account === "us" ? uscis(j) : null; return !!v && Math.max(...v.map((y) => y[0])) < MIN_H1B; };
+  const isOpen = (j) => !itemOf(j.id).s && !isBlacklisted(j) && !j.blocked && !lowH1B(j);
+  const isStarred = (j) => { const st = itemOf(j.id).star; return st == null ? j.autostar : st; };
+  function ago(t) {
+    const min = Math.max(0, Math.round((Date.now() - t) / 60000));
+    if (min < 60) return min + "m";
+    if (min < 1440) return Math.floor(min / 60) + "h";
+    return Math.floor(min / 1440) + "d";
+  }
+  // the time the card's label talks about: the company's posting time when known, else when the listener found it
+  const newestKey = (j) => (j.posted && !isNaN(j.posted.t) ? j.posted.t : j.time);
+  const hhmm = (d) => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(/\s/g, " ");
+  const dayStart = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  function whenLabel(j) {
+    const p = j.posted;
+    if (!p) return "found " + ago(j.time) + " ago";
+    // exact time: "5h ago" for the first 24 h, then calendar days like date-only postings, so labels follow the sort
+    if (!p.day && Date.now() - p.t < 86400000) return "posted " + ago(p.t) + " ago";
+    const days =Math.round((dayStart(Date.now()) - dayStart(p.t)) / 86400000);
+    if (p.plus) return "posted " + days + "+ days ago";
+    if (days <= 0) return "posted today";
+    if (days === 1) return "posted yesterday";
+    if (days < 7) return "posted " + days + "d ago";
+    const old = Date.now() - p.t > 300 * 86400000;                    // e.g. a Greenhouse post from 2023: show the year
+    return "posted " + new Date(p.t).toLocaleDateString([], old ? { month: "short", day: "numeric", year: "numeric" } : { month: "short", day: "numeric" });
+  }
+
+  function renderTabs() {
+    $("tabs").innerHTML = "";
+    for (const t of TABS) {
+      const n = jobs.filter((j) => (t.tracker || isOpen(j)) && t.match(j)).length;
+      const b = document.createElement("button");
+      b.className = "tab";
+      b.setAttribute("role", "tab");
+      b.setAttribute("aria-selected", t.name === current);
+      b.innerHTML = esc(t.name) + '<span class="count">' + n + "</span>";
+      b.onclick = () => { current = t.name; shown = PAGE; save("tab_" + account, current); render(); window.scrollTo(0, 0); };
+      $("tabs").appendChild(b);
+    }
+    $("title").textContent = ACCOUNTS[account].title;
+    document.title = "Job Listener";
+    $("sub").textContent = updatedAt ? "updated " + hhmm(updatedAt) : "";
+    $("blBtn").textContent = "🚫 " + blacklistOn().length;
+  }
+
+  function card(j) {
+    const h1b = j.rank != null, top = h1b && j.autostar;
+    const tags = [...(j.flag ? ["⚠ " + j.flag] : []), ...j.tags].map((t) => {
+      const short = t.length > 90 ? t.slice(0, 88) + "…" : t;
+      return '<span class="chip' + (t.startsWith("⚠") ? " warn" : t.startsWith("🎯") ? " match" : "") + '" title="' + esc(t) + '">' + esc(short) + "</span>";
+    }).join("");
+    const starred = isStarred(j);
+    return (
+      '<article class="job' + (top ? " top25" : h1b ? " h1b" : "") + '" data-id="' + esc(j.id) + '">' +
+        '<div class="row1">' +
+          (top ? "<span>👑</span>" : h1b ? "<span>🔥</span>" : "") +
+          '<span class="company">' + esc(h1b ? j.company.toUpperCase() : j.company) + "</span>" +
+          (h1b ? '<span class="rank">' + (top ? "★ #" : "#") + esc(j.rank) + "</span>" : "") +
+          (j.role ? '<span class="role">' + esc(j.role) + "</span>" : "") +
+          '<span class="ago" title="found ' + esc(ago(j.time)) + ' ago">' + esc(whenLabel(j)) + "</span>" +
+        "</div>" +
+        '<div class="title">' + esc(j.title) + "</div>" +
+        '<div class="meta">📍 ' + esc(j.location || "?") + " · 📡 " + esc(j.listener) + "</div>" +
+        uscHtml(j) +
+        (j.line ? '<div class="quote">💬 "' + esc(j.line.slice(0, 220)) + '"</div>' : "") +
+        (tags ? '<div class="chips">' + tags + "</div>" : "") +
+        '<div class="actions">' +
+          '<a class="btn apply" href="' + esc(j.url) + '" target="_blank" rel="noopener">Apply ↗</a>' +
+          '<button class="btn star" data-act="star" aria-pressed="' + starred + '" aria-label="Star">' + (starred ? "⭐" : "☆") + "</button>" +
+          '<button class="btn done" data-act="done" aria-label="Applied">✓ Applied</button>' +
+          '<button class="btn" data-act="skip" aria-label="Skip">✕</button>' +
+        "</div>" +
+      "</article>"
+    );
+  }
+
+  // ALL-tab search: company (and its other names), title, city, role, source, tags. Every typed word must be found.
+  let allQuery = "";
+  const searchWords = () => allQuery.toLowerCase().split(/\s+/).filter(Boolean);
+  const jobHay = (j) => j.hay || (j.hay = [j.company, j.rawCompany, ...j.aliases, j.title, j.location, j.role, j.listener, j.type, j.flag, ...j.tags]
+    .join(" ").toLowerCase());
+  $("allq").oninput = (e) => { allQuery = e.target.value; shown = PAGE; renderList(); };
+
+  function renderList() {
+    const tab = TABS.find((t) => t.name === current);
+    $("searchwrap").hidden = !tab.search;                      // the search box (ALL tab) lives outside #list, so typing never loses focus
+    if (tab.tracker) return renderTracker();
+    let list = jobs.filter((j) => isOpen(j) && tab.match(j));
+    const total = list.length, words = tab.search ? searchWords() : [];
+    if (words.length) list = list.filter((j) => words.every((w) => jobHay(j).includes(w)));     // every word must match
+    const scope = ACCOUNTS[account].scope(tab.name);
+    // Sort: newest POSTED first (v20; was newest found, which put old postings found late, like re-checked jobs, on
+    // top under labels such as "posted 104d ago"), or most H-1B approvals first (USCIS 4-year total), ties newest.
+    // The Jobright tab starts on H-1B order.
+    const mode = account === "us" && H1B ? load("sort_" + account + "_" + current, current === "Jobright" ? "h1b" : "new") : "new";
+    const newer = (a, b) => newestKey(b) - newestKey(a) || b.time - a.time;
+    list = list.slice().sort(mode === "h1b" ? (a, b) => h1bScore(b) - h1bScore(a) || newer(a, b) : newer);
+    if (!list.length) {
+      const msg = tab.empty || (account === "de" && !jobs.length
+        ? "No jobs yet. The German listener checks the company career pages every 15 minutes." : "");
+      $("list").innerHTML = words.length
+        ? '<div class="empty"><b>No match</b>None of the ' + total + " open jobs match “" + esc(allQuery.trim()) + "”. Try fewer or other words.</div>"
+        : '<div class="empty"><b>' + (msg ? "Nothing here yet" : "All caught up 🎉") + "</b>" +
+          esc(msg || "No open " + tab.name + " jobs. " + scope + ".") + "</div>";
+      return;
+    }
+    let html = '<div class="note">' + (words.length ? list.length + " of " + total + " jobs match · " : "") + scope + " · " + (mode === "h1b" ? "most H-1B approvals first (FY23-26)" : "newest posted first") +
+      (account === "us" && H1B ? ' <button class="sortbtn" id="sortBtn">' + (mode === "h1b" ? "↕ Newest first" : "↕ Most H-1B first") + "</button>" : "") +
+      "</div>" + list.slice(0, shown).map(card).join("");
+    if (list.length > shown) html += '<button class="btn more" id="more">Show more (' + (list.length - shown) + " left)</button>";
+    $("list").innerHTML = html;
+    const m = $("more");
+    if (m) m.onclick = () => { shown += PAGE; renderList(); };
+    const sb = $("sortBtn");
+    if (sb) sb.onclick = () => { save("sort_" + account + "_" + current, mode === "h1b" ? "new" : "h1b"); shown = PAGE; renderList(); window.scrollTo(0, 0); };
+  }
+
+  // ---------- TRACKER: every job marked ✓ Applied, newest applied first, with a search bar ----------
+  let trackerQuery = "";
+  const appliedAt = (id) => { const it = itemOf(id); return it.at || it.t || 0; };      // "at" = the moment ✓ Applied was tapped
+  const appliedDay = (id) => new Date(appliedAt(id)).toLocaleDateString([], { month: "short", day: "numeric" });
+  function trackerCard(j) {
+    return '<article class="job" data-id="' + esc(j.id) + '">' +
+      '<div class="row1"><span class="company">' + esc(j.company) + "</span>" + (j.role ? '<span class="role">' + esc(j.role) + "</span>" : "") +
+      '<span class="applied">✓ applied ' + esc(appliedDay(j.id)) + "</span></div>" +
+      '<div class="title">' + esc(j.title) + "</div>" +
+      '<div class="meta">📍 ' + esc(j.location || "?") + " · 📡 " + esc(j.listener) + "</div>" +
+      '<div class="actions"><a class="btn apply" href="' + esc(j.url) + '" target="_blank" rel="noopener">Open job ↗</a>' +
+      '<button class="btn" data-act="reopen">↩ Not applied</button></div></article>';
+  }
+  function drawTracker() {
+    const all = jobs.filter((j) => itemOf(j.id).s === "done").sort((a, b) => appliedAt(b.id) - appliedAt(a.id));
+    const words = trackerQuery.toLowerCase().split(/\s+/).filter(Boolean);
+    const hay = (j) => [j.company, j.title, j.location, j.role, j.listener, appliedDay(j.id)].join(" ").toLowerCase();
+    const list = words.length ? all.filter((j) => words.every((w) => hay(j).includes(w))) : all;
+    $("trk-results").innerHTML = '<div class="note">' + (words.length ? list.length + " of " + all.length + " applied jobs match" : all.length + " applied jobs") +
+      " · newest applied first</div>" +
+      (list.length ? list.slice(0, 300).map(trackerCard).join("") :
+        '<div class="empty"><b>' + (all.length ? "No match" : "Nothing applied yet") + "</b>" +
+        esc(all.length ? "Try another word." : "Tap ✓ Applied on a job in any tab and it will show up here.") + "</div>");
+  }
+  function renderTracker() {
+    $("list").innerHTML = '<input id="trkq" class="trkq" type="search" placeholder="Search applied jobs (company, title, city…)" autocomplete="off" value="' +
+      esc(trackerQuery) + '"><div id="trk-results" style="display:grid;gap:10px"></div>';
+    $("trkq").oninput = (e) => { trackerQuery = e.target.value; drawTracker(); };     // only the results redraw, so typing never loses focus
+    drawTracker();
+  }
+
+  function render() { renderTabs(); renderList(); }
+
+  function showToast(text) {
+    $("toastText").textContent = text;
+    $("toast").classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => $("toast").classList.remove("show"), 4000);
+  }
+
+  $("list").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-act]");
+    if (!btn) return;
+    const el = btn.closest(".job");
+    const id = el.dataset.id;
+    const job = jobs.find((j) => j.id === id);
+    if (btn.dataset.act === "star") {
+      setItem(id, { star: !isStarred(job) });
+      renderList();
+      return;
+    }
+    const act = btn.dataset.act;
+    if (act === "reopen") {                                    // TRACKER: take a job back out of "applied"
+      setItem(id, { s: "" });
+      render();
+      showToast("↩ Back in your open jobs: " + job.company);
+      lastAction = null;
+      return;
+    }
+    setItem(id, act === "done" ? { s: "done", at: Date.now() } : { s: "skipped" });
+    lastAction = id;
+    el.classList.add("gone");
+    setTimeout(render, 250);
+    showToast((act === "done" ? "✓ Applied: " : "✕ Skipped: ") + job.company);
+  });
+
+  $("undo").onclick = () => {
+    if (lastAction) { setItem(lastAction, { s: "" }); lastAction = null; render(); }
+    $("toast").classList.remove("show");
+  };
+
+  // ---------- long press -> blacklist (3 deliberate taps, so it never happens by accident) ----------
+  function openSheet(html) { $("sheet").innerHTML = html; $("overlay").classList.add("show"); }
+  function closeSheet() { $("overlay").classList.remove("show"); $("sheet").innerHTML = ""; }
+  $("overlay").addEventListener("click", (e) => { if (e.target === $("overlay")) closeSheet(); });
+
+  function jobMenu(job) {
+    const name = esc(job.company);
+    openSheet(
+      "<h2>" + name + "</h2><p>" + esc(job.title) + "</p>" +
+      '<div class="stack">' +
+        '<a class="btn" href="' + esc(job.url) + '" target="_blank" rel="noopener">🔗 Open job</a>' +
+        '<button class="btn" id="m-bl">🚫 Blacklist ' + name + "…</button>" +
+        '<button class="btn" id="m-cancel">Cancel</button>' +
+      "</div>");
+    $("m-cancel").onclick = closeSheet;
+    $("m-bl").onclick = () => confirm1(job);
+  }
+
+  function confirm1(job) {
+    const name = esc(job.company);
+    openSheet(
+      "<h2>Blacklist " + name + "?</h2>" +
+      "<p>Every " + name + " job will be hidden from all tabs on all your devices, and Telegram + notifications stop sending them.</p>" +
+      '<div class="row"><button class="btn" id="c1-no">Cancel</button>' +
+      '<button class="btn danger" id="c1-yes">Yes, blacklist</button></div>');
+    $("c1-no").onclick = closeSheet;
+    $("c1-yes").onclick = () => confirm2(job);
+  }
+
+  function confirm2(job) {
+    const name = esc(job.company.toUpperCase());
+    openSheet(
+      "<h2>⚠️ Final check</h2>" +
+      "<p>Are you 100% sure you want to blacklist <b>" + name + "</b>? You can undo it later with the 🚫 button at the top.</p>" +
+      // buttons swapped on purpose: a double tap in the same spot lands on Cancel
+      '<div class="row"><button class="btn danger" id="c2-yes" disabled>Yes, I\'m sure (2)</button>' +
+      '<button class="btn" id="c2-no">Cancel</button></div>');
+    $("c2-no").onclick = closeSheet;
+    let n = 2;
+    const tick = setInterval(() => {
+      const b = $("c2-yes");
+      if (!b) return clearInterval(tick);
+      n -= 1;
+      if (n > 0) b.textContent = "Yes, I'm sure (" + n + ")";
+      else { clearInterval(tick); b.textContent = "Yes, I'm sure"; b.disabled = false; }
+    }, 1000);
+    $("c2-yes").onclick = () => {
+      S.blacklist[blKey(job.company)] = { name: job.company, on: true, t: Date.now() };
+      changed();
+      closeSheet();
+      render();
+      lastAction = null;
+      showToast("🚫 Blacklisted: " + job.company);
+    };
+  }
+
+  // ---------- switch account (= switch dashboard) ----------
+  function switchAccount() {
+    const to = account === "us" ? "de" : "us";
+    openSheet(
+      "<h2>🔄 Switch Account?</h2>" +
+      "<p>You are on the <b>" + esc(ACCOUNTS[account].name) + "</b>. Do you want to switch to the <b>" + esc(ACCOUNTS[to].name) + "</b>?</p>" +
+      '<div class="row"><button class="btn" id="sw-no">No</button><button class="btn done" id="sw-yes">Yes, switch</button></div>');
+    $("sw-no").onclick = closeSheet;
+    $("sw-yes").onclick = () => {
+      jobsBy[account] = { jobs, updatedAt };       // keep what this dashboard had; the other one loads its own jobs
+      account = to;
+      save("account", account);
+      ({ jobs, updatedAt } = jobsBy[account] || { jobs: [], updatedAt: null });
+      TABS = ACCOUNTS[account].tabs;
+      current = load("tab_" + account, "");
+      if (!TABS.some((t) => t.name === current)) current = TABS[0].name;
+      shown = PAGE;
+      closeSheet();
+      render();
+      refresh();                           // load the newest jobs of the dashboard we just opened
+      $("tabs").scrollLeft = 0;            // new dashboard: show its first tab
+      window.scrollTo(0, 0);
+      showToast("Switched to " + ACCOUNTS[account].name);
+    };
+  }
+  $("swBtn").onclick = switchAccount;
+
+  $("blBtn").onclick = () => {
+    const list = blacklistOn();
+    const rows = list.length
+      ? list.map(([key, b]) => '<div class="blrow"><span>' + esc(b.name) + '</span><button class="btn" data-unbl="' + esc(key) + '">Unblock</button></div>').join("")
+      : "<p>No blacklisted companies.</p>";
+    openSheet('<h2>🚫 Blacklisted companies</h2><p>Hidden on all your devices; Telegram and notifications skip them too.</p>' + rows +
+      '<div class="stack" style="margin-top:12px"><button class="btn" id="bl-close">Close</button></div>');
+    $("bl-close").onclick = closeSheet;
+    $("sheet").querySelectorAll("[data-unbl]").forEach((b) => (b.onclick = () => {
+      const key = b.dataset.unbl, item = S.blacklist[key];
+      openSheet("<h2>Unblock " + esc(item.name) + "?</h2><p>Its jobs will show again.</p>" +
+        '<div class="row"><button class="btn" id="u-no">Cancel</button><button class="btn done" id="u-yes">Unblock</button></div>');
+      $("u-no").onclick = closeSheet;
+      $("u-yes").onclick = () => {
+        S.blacklist[key] = { ...item, on: false, t: Date.now() };
+        changed();
+        closeSheet();
+        render();
+      };
+    }));
+  };
+
+  let pressTimer = null, pressStart = null, pressEl = null;
+  const cancelPress = () => { clearTimeout(pressTimer); pressTimer = null; if (pressEl) pressEl.classList.remove("pressing"); pressEl = null; };
+  $("list").addEventListener("pointerdown", (e) => {
+    const el = e.target.closest(".job");
+    if (!el || e.target.closest("button, a")) return;
+    pressStart = { x: e.clientX, y: e.clientY };
+    pressEl = el;
+    el.classList.add("pressing");
+    pressTimer = setTimeout(() => {
+      const job = jobs.find((j) => j.id === el.dataset.id);
+      cancelPress();
+      if (job) { if (navigator.vibrate) navigator.vibrate(30); jobMenu(job); }
+    }, 550);
+  });
+  $("list").addEventListener("pointermove", (e) => {
+    if (pressStart && Math.hypot(e.clientX - pressStart.x, e.clientY - pressStart.y) > 10) cancelPress();
+  });
+  ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => $("list").addEventListener(ev, cancelPress));
+  $("list").addEventListener("contextmenu", (e) => {     // right-click on Mac, long press on some phones
+    const el = e.target.closest(".job");
+    if (!el) return;
+    e.preventDefault();
+    cancelPress();
+    const job = jobs.find((j) => j.id === el.dataset.id);
+    if (job && !$("overlay").classList.contains("show")) jobMenu(job);
+  });
+
+  // ---------- sync: sync/state.json on the "data" branch of this repo ----------
+  // Each device saves through the GitHub API with its own token (Settings ⚙️). Without a token the app still
+  // READS the shared state (public file), but cannot save.
+  const REPO = GH_USER + "/HW_JOB_APP", BRANCH = "data", PATH = "sync/state.json";
+  const API = "https://api.github.com/repos/" + REPO;
+  const SAVE_DELAY_MS = 5000, SYNC_MS = 15000;     // save 5 s after the last tap; look for the other device's taps every 15 s
+  let token = load("gh_token", "");
+  let remoteSha = null, saveTimer = null, syncing = false, syncState = "idle", syncNote = "";
+  let rev = 0, lastSynced = load("last_synced", 0);   // rev counts local taps; lastSynced = last time this device and GitHub agreed
+  let deviceId = load("device_id", "");
+  if (!deviceId) { deviceId = Math.random().toString(36).slice(2, 10); save("device_id", deviceId); }
+
+  const b64enc = (s) => { let bin = ""; new TextEncoder().encode(s).forEach((x) => (bin += String.fromCharCode(x))); return btoa(bin); };
+  const b64dec = (b) => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g, "")), (c) => c.charCodeAt(0)));
+
+  function changed() {                       // called after every local change
+    S.dirty = true; rev++;
+    save("appstate", S);
+    setSync("saving");
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(syncNow, SAVE_DELAY_MS);  // several taps in 5 s -> one save (one commit)
+  }
+
+  function setSync(st, note) {
+    syncState = st; syncNote = note || "";
+    const icon = { idle: "☁️", ok: "☁️", saving: "⏳", error: "⚠️", readonly: "🔒" }[st] || "☁️";
+    $("syncBtn").textContent = icon;
+    $("syncBtn").title = note || st;
+    // A device that cannot save is the #1 reason "my other device does not show my ✓ / ✕": say it loudly, not only with a small icon.
+    const bar = $("syncbar");
+    bar.hidden = !(st === "readonly" || st === "error");
+    if (st === "readonly") bar.innerHTML = "🔒 <b>This device is NOT saving.</b> Your ✓ Applied and ✕ Skip taps stay only on this device, so your other device will not see them. Tap here to add the GitHub token.";
+    if (st === "error") bar.innerHTML = "⚠️ <b>Sync problem:</b> " + esc(note || "unknown") + ". Your latest taps may not be saved to the cloud yet. Tap here for details.";
+  }
+  const markSynced = () => { lastSynced = Date.now(); save("last_synced", lastSynced); };
+
+  function mergeSection(a, b) {              // newer t wins, key by key
+    const out = { ...(a || {}) };
+    for (const [k, v] of Object.entries(b || {})) if (!out[k] || (v && v.t > out[k].t)) out[k] = v;
+    return out;
+  }
+  const merge = (a, b) => ({ v: 1, items: mergeSection(a.items, b.items), blacklist: mergeSection(a.blacklist, b.blacklist),
+    subs: mergeSection(a.subs, b.subs), subs_de: mergeSection(a.subs_de, b.subs_de) });
+  // key order must not matter, or the app would save to GitHub every 30 s for nothing
+  const canon = (x) => Array.isArray(x) ? "[" + x.map(canon).join(",") + "]"
+    : x && typeof x === "object" ? "{" + Object.keys(x).sort().map((k) => JSON.stringify(k) + ":" + canon(x[k])).join(",") + "}"
+    : JSON.stringify(x);
+  const same = (a, b) => canon(merge(a, {})) === canon(merge(b, {}));
+
+  async function gh(method, path, body) {
+    const r = await fetch(API + path, {
+      method, cache: "no-store",
+      headers: { Authorization: "Bearer " + token, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (!r.ok && r.status !== 404) throw new Error("GitHub " + r.status + (r.status === 401 ? " (token wrong or expired)" : r.status === 403 ? " (token has no write access)" : ""));
+    return r.status === 404 ? null : r.json();
+  }
+
+  async function readRemote() {
+    if (token) {
+      const d = await gh("GET", "/contents/" + PATH + "?ref=" + BRANCH);
+      if (!d) return { state: null, sha: null };
+      return { state: JSON.parse(b64dec(d.content)), sha: d.sha };
+    }
+    const r = await fetch("https://raw.githubusercontent.com/" + REPO + "/" + BRANCH + "/" + PATH + "?t=" + Date.now(), { cache: "no-store" });
+    return { state: r.ok ? await r.json() : null, sha: null };
+  }
+
+  async function ensureBranch() {
+    if (await gh("GET", "/branches/" + BRANCH)) return;
+    const main = await gh("GET", "/git/ref/heads/main");
+    await gh("POST", "/git/refs", { ref: "refs/heads/" + BRANCH, sha: main.object.sha });
+  }
+
+  async function syncNow() {
+    if (syncing) return;
+    syncing = true;
+    try {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const { state: remote, sha } = await readRemote();
+        const merged = merge(S, remote || {});
+        const localChanged = !same(merged, S);
+        S = { ...merged, dirty: S.dirty };
+        if (localChanged) render();
+        if (!token) { save("appstate", S); setSync("readonly", "Read-only: add your GitHub token in ⚙️ to save"); return; }
+        if (!S.dirty && remote && same(merged, remote)) { save("appstate", S); markSynced(); setSync("ok", "Synced"); return; }
+        if (!remote) await ensureBranch();
+        const myRev = rev;                                           // a tap made while we are saving must NOT be marked as saved
+        const body = { message: "[CHORE] Sync app state from " + deviceName(), branch: BRANCH,
+          content: b64enc(JSON.stringify(merge(S, {}), null, 1)), ...(sha ? { sha } : {}) };
+        const r = await fetch(API + "/contents/" + PATH, { method: "PUT", cache: "no-store",
+          headers: { Authorization: "Bearer " + token, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" },
+          body: JSON.stringify(body) });
+        if (r.status === 409 || r.status === 422) continue;          // someone else saved first: merge again
+        if (!r.ok) throw new Error("GitHub " + r.status + (r.status === 401 ? " (token wrong or expired)" : r.status === 403 ? " (token has no write access)" : ""));
+        remoteSha = (await r.json()).content.sha;
+        S.dirty = rev !== myRev;
+        save("appstate", S);
+        markSynced();
+        setSync(S.dirty ? "saving" : "ok", S.dirty ? "Saving…" : "Synced");
+        if (S.dirty) { clearTimeout(saveTimer); saveTimer = setTimeout(syncNow, 1500); }
+        return;
+      }
+      throw new Error("could not save after 3 tries");
+    } catch (e) {
+      setSync("error", "Sync problem: " + e.message);
+    } finally {
+      syncing = false;
+    }
+  }
+
+  function deviceName() {
+    const ua = navigator.userAgent;
+    return /Android/i.test(ua) ? "Android phone" : /iPhone|iPad/i.test(ua) ? "iPhone" : /Mac/i.test(ua) ? "Mac" : "device";
+  }
+
+  // ---------- notifications (Web Push) ----------
+  const VAPID_PUBLIC = "BH0wJjtZDcFK4NrXX8mLac7X0AU-C9bEY1JYxyZ--gjaMjoR5geoQZUhP4HwjzhnY8s6llcgFZO5KN7AC08_do4";   // filled in by setup.sh (the matching private key is a GitHub secret)
+  const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  const keyBytes = (b) => Uint8Array.from(atob((b + "===".slice((b.length + 3) % 4)).replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+
+  async function enablePush() {
+    if (!pushSupported()) throw new Error("This browser can't receive notifications. Install the app and use Chrome.");
+    if (VAPID_PUBLIC.startsWith("__")) throw new Error("Phone notifications are not set up yet: run setup.sh once (it fills in the push key).");
+    if (!token) throw new Error("Add your GitHub token first, so this device can register for notifications.");
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") throw new Error("Notifications are blocked. Allow them for this app in the phone/browser settings.");
+    const reg = await navigator.serviceWorker.ready;
+    const sub = (await reg.pushManager.getSubscription()) ||
+      (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID_PUBLIC) }));
+    // saved in the list of the dashboard that is open: US dashboard -> "subs" (US listener), Germany -> "subs_de" (German listener)
+    S[subsKey()][deviceId] = { sub: sub.toJSON(), on: true, name: deviceName(), t: Date.now() };
+    changed();
+  }
+
+  async function disablePush() {
+    const key = subsKey(), other = key === "subs" ? "subs_de" : "subs";
+    S[key][deviceId] = { ...(S[key][deviceId] || {}), sub: null, on: false, t: Date.now() };
+    const otherOn = S[other] && S[other][deviceId] && S[other][deviceId].on;
+    if (!otherOn) {                              // only cut the phone's connection when the other dashboard doesn't use it
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      if (sub) await sub.unsubscribe();
+    }
+    changed();
+  }
+
+  async function pushStatus() {
+    if (!pushSupported()) return "not supported in this browser";
+    if (Notification.permission === "denied") return "blocked in settings";
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = reg && (await reg.pushManager.getSubscription());
+    const mine = S[subsKey()][deviceId];
+    return sub && mine && mine.on ? "ON for this device" : "off";
+  }
+
+  // ---------- 🩺 health check ----------
+  // Left: what THIS app shows per tab (live, from the data it just loaded). Right: the watchman report that runs on GitHub
+  // every 30 minutes (watchman.py in JOB-LISTENER) and checks the lists, sources and companies.
+  async function openHealth() {
+    const day = 864e5;
+    const rows = TABS.map((t) => {
+      const all = jobs.filter(t.match), open = t.tracker ? all : all.filter(isOpen);
+      const mine = t.tracker ? 0 : all.filter((j) => itemOf(j.id).s).length, bl = t.tracker ? 0 : all.filter(isBlacklisted).length;
+      const newest = all.length ? ago(Math.max(...all.map((j) => j.time))) : "-";
+      return "<tr><td>" + esc(t.name) + '</td><td class="n"><b>' + open.length + '</b></td><td class="n">' + all.filter((j) => Date.now() - j.time < day).length +
+        '</td><td class="n">' + (mine + bl) + "</td><td>" + newest + "</td></tr>";
+    }).join("");
+    let html = "<h2>🩺 Health check</h2><p>Is every tab getting jobs? " + (updatedAt ? "Data loaded " + hhmm(updatedAt) + "." : "") + "</p>" +
+      '<table class="hl"><tr><th>Tab</th><th class="n">Shown</th><th class="n">New 24h</th><th class="n">Hidden by you</th><th>Newest</th></tr>' + rows + "</table>" +
+      "<p>Hidden by the sponsorship filter (job text says no sponsorship): <b>" + lastStats[account].blocked + "</b> of " + lastStats[account].rows + " alerts.<br>" +
+      "Hidden because USCIS shows under " + MIN_H1B + " H-1B approvals in every year: <b>" + jobs.filter((j) => lowH1B(j) && !itemOf(j.id).s && !isBlacklisted(j) && !j.blocked).length + "</b> jobs (" +
+      (H1B ? "company not in USCIS data = kept" : "USCIS numbers not loaded") + ").<br>" +
+      "<i>Hidden by you</i> = ✓ Applied, ✕ Skip and 🚫 blacklisted companies.</p>";
+    if (account === "us") {
+      let wm = null;
+      try { const r = await fetch(WATCHMAN_URL, { cache: "no-store" }); if (r.ok) wm = await r.json(); } catch (e) {}
+      if (!wm) {
+        html += '<h3 style="margin:10px 0 4px;font-size:15px">👁 Watchman</h3><p>No report online yet. It runs on GitHub every 30 minutes once it is switched on (see watchman.py).</p>';
+      } else {
+        const ageM = Math.round((Date.now() - Date.parse(wm.at)) / 60000);
+        html += '<h3 style="margin:10px 0 4px;font-size:15px">👁 Watchman · <span class="pill ' + (wm.status === "ok" ? "ok" : "bad") + '">' +
+          (wm.status === "ok" ? "all OK" : wm.problems.length + " to check") + "</span></h3>" +
+          "<p>Report " + ageM + " min old · listener last ran " + wm.listener_last_run_min + " min before it.</p>";
+        if (wm.problems.length) html += "<p>" + wm.problems.map((x) => "⚠️ " + esc(x)).join("<br>") + "</p>";
+        const ls = Object.entries(wm.lists || {}).map(([n, c]) => c.error ? "<tr><td>" + esc(n) + '</td><td colspan="3">' + esc(c.error) + "</td></tr>" :
+          "<tr><td>" + esc(n) + '</td><td class="n">' + c.active + '</td><td class="n">' + (c.alert + c.drop + c.dup + c.seed) + '</td><td class="n"><b>' + c.unknown + "</b></td></tr>").join("");
+        html += '<table class="hl"><tr><th>Job list</th><th class="n">Live jobs</th><th class="n">Known</th><th class="n">Never seen</th></tr>' + ls + "</table>";
+        const up = Object.entries(wm.upstream_min || {}).map(([n, m]) => esc(n) + " " + (m == null ? "?" : m + "m")).join(" · ");
+        html += "<p>How old each list is (we can only be as fast as these): " + up + "</p>";
+        const silent = (wm.targets || []).filter((t) => t.alerts_7d === 0);
+        html += "<p>Target companies with no alert in 7 days: <b>" + silent.length + "</b> of " + (wm.targets || []).length +
+          " (" + silent.filter((t) => t.kind === "list only").length + " only come from the lists, " +
+          silent.filter((t) => t.feed_down.length).length + " have a feed that is down).</p>";
+      }
+    }
+    const L = load("healthlog", []).slice(-8).reverse();
+    html += '<h3 style="margin:10px 0 4px;font-size:15px">📒 Problems seen on this device</h3>' +
+      (L.length ? L.map((e) => '<p class="hlog">' + new Date(e.t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " · " + esc(e.m) + "</p>").join("") : "<p>None yet 👍</p>") +
+      '<div class="stack"><button class="btn" id="hl-refresh">Reload jobs now</button><button class="btn" id="hl-close">Close</button></div>';
+    openSheet(html);
+    $("hl-close").onclick = closeSheet;
+    $("hl-refresh").onclick = () => { closeSheet(); refresh(); };
+  }
+  $("hlBtn").onclick = () => openHealth();
+
+  // ---------- settings sheet ----------
+  async function openSettings(msg) {
+    const ps = await pushStatus();
+    const others = Object.entries(S[subsKey()]).filter(([id, v]) => id !== deviceId && v.on).map(([, v]) => esc(v.name)).join(", ");
+    openSheet(
+      "<h2>⚙️ Settings</h2>" +
+      (msg ? '<p style="color:var(--warn)">' + esc(msg) + "</p>" : "") +
+      "<h3 style=\"margin:12px 0 4px;font-size:15px\">☁️ Sync between devices</h3>" +
+      "<p>Status: " + esc(syncNote || syncState) + "<br>Token on this device: " + (token ? "✅ yes" : "❌ NO (cannot save)") +
+      "<br>Last synced: " + (lastSynced ? esc(hhmm(new Date(lastSynced))) + " (" + esc(ago(lastSynced)) + " ago)" : "never") +
+      " · Taps waiting to be saved: " + (S.dirty ? "⏳ yes" : "✅ none") +
+      "<br>This device: " + esc(deviceName()) + " · " + esc(deviceId) + "</p>" +
+      '<div class="stack">' +
+        '<input id="tok" type="password" autocomplete="off" placeholder="GitHub token (github_pat_…)" value="' + esc(token) + '" ' +
+        'style="padding:10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit">' +
+        '<div class="row"><button class="btn" id="tok-save">Save token</button><button class="btn" id="tok-del">Remove</button></div>' +
+        '<button class="btn" id="sync-now">Sync now</button>' +
+      "</div>" +
+      "<h3 style=\"margin:16px 0 4px;font-size:15px\">🔔 Notifications · " + (account === "de" ? "🇩🇪 Germany" : "🇺🇸 USA") + " alerts</h3>" +
+      "<p>You are on the " + esc(ACCOUNTS[account].name) + ", so these buttons control <b>" + (account === "de" ? "German" : "US") +
+      "</b> alerts. To change the other kind, switch dashboard first.<br>This device: " + esc(ps) + (others ? "<br>Also on: " + others : "") + "</p>" +
+      '<div class="stack">' +
+        '<button class="btn done" id="push-on">🔔 Enable notifications on this device</button>' +
+        '<button class="btn" id="push-test">Show a test notification</button>' +
+        '<button class="btn" id="push-off">Turn off on this device</button>' +
+        '<button class="btn" id="set-close">Close</button>' +
+      "</div>");
+    $("set-close").onclick = closeSheet;
+    $("tok-save").onclick = () => { token = $("tok").value.trim(); save("gh_token", token); syncNow().then(() => openSettings()); };
+    $("tok-del").onclick = () => { token = ""; save("gh_token", ""); setSync("readonly"); openSettings("Token removed from this device."); };
+    $("sync-now").onclick = () => syncNow().then(() => openSettings());
+    $("push-on").onclick = () => enablePush().then(() => openSettings("✅ Notifications are on. Saving to GitHub…"))
+      .catch((e) => openSettings(e.message));
+    $("push-off").onclick = () => disablePush().then(() => openSettings("Notifications turned off for this device."))
+      .catch((e) => openSettings(e.message));
+    $("push-test").onclick = async () => {
+      try {
+        if (Notification.permission !== "granted") throw new Error("Enable notifications first.");
+        const reg = await navigator.serviceWorker.ready;
+        await reg.showNotification(account === "de" ? "👑 Test · Bosch #4 · Praktikum" : "👑 Test · NVIDIA #1",
+          { body: account === "de" ? "Praktikum Werkstoffentwicklung\n📍 Stuttgart" : "RTL Design Intern 2027 · 🎯 100% match\n📍 Santa Clara, CA", icon: "icon-192.png", tag: "test" });
+      } catch (e) { openSettings(e.message); }
+    };
+  }
+  $("setBtn").onclick = () => openSettings();
+  $("syncBtn").onclick = () => openSettings();
+  $("syncbar").onclick = () => openSettings();
+
+  if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", (e) => { if (e.data === "refresh") refresh(); });
+
+  setSync(token ? "idle" : "readonly");
+  syncNow();
+  setInterval(() => { if (!document.hidden) syncNow(); }, SYNC_MS);
+  // leaving the app / closing the tab with unsaved taps: try to save right now instead of waiting for the 5 s timer
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) syncNow(); else if (S.dirty && token) syncNow(); });
+  window.addEventListener("pagehide", () => { if (S.dirty && token) syncNow(); });
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}   // ask the browser not to wipe this app's saved data
+
+  refresh();
+  loadH1B();
+  setInterval(refresh, REFRESH_MS);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
