@@ -180,8 +180,12 @@
 <div class="overlay" id="overlay"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
 
 <script>
-  const VERSION = "hw-v2 · BACKLOG tab (jobs open before alerts started) · hardware edition (>= 40% match, 🎯 score on every card) · 2026-12-04";
+  const VERSION = "hw-v3 · Apply opens in the same tab inside Claude's browser · BACKLOG tab (jobs open before alerts started) · hardware edition (>= 40% match, 🎯 score on every card) · 2026-12-04";
   // Your GitHub user is read from the address (you.github.io/HW_JOB_APP), so nothing here needs editing.
+  // Claude's built-in browser turns "new tab" links into popup windows that block everything else (and that Claude
+  // cannot work in), so there job links open in the same tab: Back returns to the app. Chrome/Safari: new tab as usual.
+  const IN_CLAUDE = / Claude\//.test(navigator.userAgent);
+  const NEWTAB = IN_CLAUDE ? "" : 'target="_blank" rel="noopener"';
   const GH_USER = location.hostname.endsWith(".github.io") ? location.hostname.split(".")[0] : "YOUR_GITHUB_USER";
   const LISTENER = GH_USER + "/HW-JOB-LISTENER";
   const ALERTS_URL = "https://raw.githubusercontent.com/" + LISTENER + "/state/alerts.csv";
@@ -578,7 +582,7 @@
         (j.line ? '<div class="quote">💬 "' + esc(j.line.slice(0, 220)) + '"</div>' : "") +
         (tags ? '<div class="chips">' + tags + "</div>" : "") +
         '<div class="actions">' +
-          '<a class="btn apply" href="' + esc(j.url) + '" target="_blank" rel="noopener">Apply ↗</a>' +
+          '<a class="btn apply" href="' + esc(j.url) + '" ' + NEWTAB + '>Apply ↗</a>' +
           '<button class="btn star" data-act="star" aria-pressed="' + starred + '" aria-label="Star">' + (starred ? "⭐" : "☆") + "</button>" +
           '<button class="btn done" data-act="done" aria-label="Applied">✓ Applied</button>' +
           '<button class="btn" data-act="skip" aria-label="Skip">✕</button>' +
@@ -638,7 +642,7 @@
       '<span class="applied">✓ applied ' + esc(appliedDay(j.id)) + "</span></div>" +
       '<div class="title">' + esc(j.title) + "</div>" +
       '<div class="meta">📍 ' + esc(j.location || "?") + " · 📡 " + esc(j.listener) + "</div>" +
-      '<div class="actions"><a class="btn apply" href="' + esc(j.url) + '" target="_blank" rel="noopener">Open job ↗</a>' +
+      '<div class="actions"><a class="btn apply" href="' + esc(j.url) + '" ' + NEWTAB + '>Open job ↗</a>' +
       '<button class="btn" data-act="reopen">↩ Not applied</button></div></article>';
   }
   function drawTracker() {
@@ -709,7 +713,7 @@
     openSheet(
       "<h2>" + name + "</h2><p>" + esc(job.title) + "</p>" +
       '<div class="stack">' +
-        '<a class="btn" href="' + esc(job.url) + '" target="_blank" rel="noopener">🔗 Open job</a>' +
+        '<a class="btn" href="' + esc(job.url) + '" ' + NEWTAB + '>🔗 Open job</a>' +
         '<button class="btn" id="m-bl">🚫 Blacklist ' + name + "…</button>" +
         '<button class="btn" id="m-cancel">Cancel</button>' +
       "</div>");
