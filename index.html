@@ -180,7 +180,7 @@
 <div class="overlay" id="overlay"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
 
 <script>
-  const VERSION = "hw-v4 · Apply always opens a new tab · BACKLOG tab (jobs open before alerts started) · hardware edition (>= 40% match, 🎯 score on every card) · 2026-12-04";
+  const VERSION = "hw-v5 · one-tap setup link for new browsers · Apply always opens a new tab · BACKLOG tab (jobs open before alerts started) · hardware edition (>= 40% match, 🎯 score on every card) · 2026-12-04";
   // Your GitHub user is read from the address (you.github.io/HW_JOB_APP), so nothing here needs editing.
   const NEWTAB = 'target="_blank" rel="noopener"';   // Apply / Open job always open a new tab, in every browser
   const GH_USER = location.hostname.endsWith(".github.io") ? location.hostname.split(".")[0] : "YOUR_GITHUB_USER";
@@ -839,6 +839,15 @@
   const API = "https://api.github.com/repos/" + REPO;
   const SAVE_DELAY_MS = 5000, SYNC_MS = 15000;     // save 5 s after the last tap; look for the other device's taps every 15 s
   let token = load("gh_token", "");
+  // One-tap setup for a new browser: open  .../HW_JOB_APP/#token=github_pat_...  once. The token is saved in this browser
+  // only (it is never part of the page, so it cannot leak from the public repo) and is removed from the address bar at once.
+  (function takeTokenFromLink() {
+    const m = location.hash.match(/(?:^#|&)token=([^&]+)/);
+    if (!m) return;
+    const t = decodeURIComponent(m[1]).trim();
+    if (/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(t)) { token = t; save("gh_token", t); }
+    history.replaceState(null, "", location.pathname + location.search);
+  })();
   let remoteSha = null, saveTimer = null, syncing = false, syncState = "idle", syncNote = "";
   let rev = 0, lastSynced = load("last_synced", 0);   // rev counts local taps; lastSynced = last time this device and GitHub agreed
   let deviceId = load("device_id", "");
@@ -863,7 +872,7 @@
     // A device that cannot save is the #1 reason "my other device does not show my ✓ / ✕": say it loudly, not only with a small icon.
     const bar = $("syncbar");
     bar.hidden = !(st === "readonly" || st === "error");
-    if (st === "readonly") bar.innerHTML = "🔒 <b>This device is NOT saving.</b> Your ✓ Applied and ✕ Skip taps stay only on this device, so your other device will not see them. Tap here to add the GitHub token.";
+    if (st === "readonly") bar.innerHTML = "🔒 <b>View-only in this browser.</b> You see the ✓ Applied / ✕ Skip saved from your other browsers, but taps made here are not saved. Open your private setup link once in this browser (or tap here and paste the token) to turn saving on.";
     if (st === "error") bar.innerHTML = "⚠️ <b>Sync problem:</b> " + esc(note || "unknown") + ". Your latest taps may not be saved to the cloud yet. Tap here for details.";
   }
   const markSynced = () => { lastSynced = Date.now(); save("last_synced", lastSynced); };
